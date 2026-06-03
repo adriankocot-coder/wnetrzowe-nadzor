@@ -1,0 +1,86 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* ---- Light: neutralne szarości (zinc) + stonowany akcent ---- */
+    --canvas: 250 250 250;
+    --surface: 255 255 255;
+    --inset: 244 244 245;
+    --ink: 24 24 27;
+    --muted: 112 115 122;
+    --faint: 161 161 170;
+    --line: 228 228 232;
+
+    --brand-50: 241 237 252;
+    --brand-100: 226 217 248;
+    --brand-500: 100 66 224;
+    --brand-600: 73 35 204; /* #4923cc — kolor podstawowy */
+    --brand-700: 58 28 163;
+    --brand-ink: 255 255 255; /* tekst na tle akcentu (kontrast) */
+  }
+
+  .dark {
+    /* ---- Dark: neutralne (zinc) + jaśniejszy akcent ---- */
+    --canvas: 11 11 13;
+    --surface: 23 23 26;
+    --inset: 38 38 42;
+    --ink: 244 244 245;
+    --muted: 160 160 168;
+    --faint: 112 112 120;
+    --line: 40 40 44;
+
+    --brand-50: 36 26 77;
+    --brand-100: 47 35 99;
+    --brand-500: 133 104 238;
+    --brand-600: 107 76 230;
+    --brand-700: 168 146 242;
+    --brand-ink: 255 255 255;
+  }
+
+  html {
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background-color: rgb(var(--canvas));
+    color: rgb(var(--ink));
+    font-family: theme("fontFamily.sans");
+    font-feature-settings: "cv05", "ss01";
+    -webkit-tap-highlight-color: transparent;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Lżejsza hierarchia nagłówków */
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.014em;
+  }
+}
+
+/* Bezpieczne marginesy (notch / pasek gestów) */
+.safe-top {
+  padding-top: env(safe-area-inset-top);
+}
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Subtelny pasek przewijania */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--line)) transparent;
+}
