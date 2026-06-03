@@ -9,9 +9,10 @@ import {
   Paperclip,
 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
+import { Lightbox } from "@/components/ui/Lightbox";
 import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/utils";
-import type { Contact, VisitReport } from "@/types";
+import type { Contact, ReportAttachment, VisitReport } from "@/types";
 
 export function ReportCard({
   report,
@@ -27,6 +28,7 @@ export function ReportCard({
   onDelete: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [viewer, setViewer] = useState<ReportAttachment | null>(null);
 
   const due = report.dueDate ? new Date(report.dueDate) : null;
   const overdue =
@@ -96,11 +98,9 @@ export function ReportCard({
             <div className="flex flex-wrap gap-2">
               {report.attachments.map((a) =>
                 a.mimeType.startsWith("image/") ? (
-                  <a
+                  <button
                     key={a.id}
-                    href={a.dataUrl}
-                    target="_blank"
-                    rel="noreferrer"
+                    onClick={() => setViewer(a)}
                     className="h-24 w-24 overflow-hidden rounded-xl border border-line"
                   >
                     <img
@@ -108,7 +108,7 @@ export function ReportCard({
                       alt={a.name}
                       className="h-full w-full object-cover"
                     />
-                  </a>
+                  </button>
                 ) : (
                   <a
                     key={a.id}
@@ -139,6 +139,13 @@ export function ReportCard({
           </div>
         </div>
       )}
+
+      <Lightbox
+        src={viewer?.dataUrl ?? null}
+        alt={viewer?.name}
+        downloadName={viewer?.name}
+        onClose={() => setViewer(null)}
+      />
     </div>
   );
 }
