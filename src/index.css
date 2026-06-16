@@ -84,3 +84,35 @@
   scrollbar-width: thin;
   scrollbar-color: rgb(var(--line)) transparent;
 }
+
+/* Treść sformatowana (WYSIWYG) — edytor i karty wyglądają tak samo */
+.rich ul {
+  list-style: disc;
+  margin: 0.25rem 0;
+  padding-left: 1.5rem;
+}
+.rich ol {
+  list-style: decimal;
+  margin: 0.25rem 0;
+  padding-left: 1.5rem;
+}
+.rich li {
+  margin: 0.125rem 0;
+}
+.rich p {
+  margin: 0.25rem 0;
+}
+.rich p:first-child {
+  margin-top: 0;
+}
+.rich p:last-child {
+  margin-bottom: 0;
+}
+.rich strong,
+.rich b {
+  font-weight: 600;
+}
+.rich em,
+.rich i {
+  font-style: italic;
+}

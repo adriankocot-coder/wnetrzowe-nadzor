@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Check, FileDown } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Check, FileDown, Clock } from "lucide-react";
 import { Sheet } from "@/components/ui/Sheet";
 import { Button } from "@/components/ui/Button";
 import { Input, Field } from "@/components/ui/Input";
@@ -41,6 +41,17 @@ export function ExportSheet({
     acceptance: true,
   });
   const [busy, setBusy] = useState(false);
+  const [lastExport, setLastExport] = useState<string | null>(
+    project.lastExportAt ?? null
+  );
+
+  // Świeży odczyt daty ostatniego eksportu przy każdym otwarciu (pkt 6).
+  useEffect(() => {
+    if (!open) return;
+    repo
+      .getProject(project.id)
+      .then((p) => setLastExport(p?.lastExportAt ?? null));
+  }, [open, project.id]);
 
   const anySection = Object.values(sel).some(Boolean);
 
@@ -99,6 +110,7 @@ export function ExportSheet({
         project,
         dateFrom: from || null,
         dateTo: to || null,
+        lastExportAt: lastExport, // poprzedni eksport (przed tym)
         sections: sel,
         reports: fReports,
         decisions: fDecisions,
@@ -107,6 +119,8 @@ export function ExportSheet({
         roomById,
         contactById,
       });
+      await repo.markProjectExported(project.id);
+      setLastExport(new Date().toISOString());
       onClose();
     } finally {
       setBusy(false);
@@ -172,6 +186,13 @@ export function ExportSheet({
             })}
           </div>
         </div>
+
+        {lastExport && (
+          <p className="flex items-center gap-1.5 text-xs text-faint">
+            <Clock size={13} /> Ostatni eksport PDF:{" "}
+            {new Date(lastExport).toLocaleString("pl-PL")}
+          </p>
+        )}
 
         <Button
           size="lg"

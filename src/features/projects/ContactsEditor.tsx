@@ -1,21 +1,14 @@
 import { useEffect, useState } from "react";
-import {
-  Plus,
-  Trash2,
-  Pencil,
-  Share2,
-  User,
-  HardHat,
-  Phone,
-  Mail,
-} from "lucide-react";
+import { Plus, Trash2, Pencil, Share2, Phone, Mail, Users } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { Input, Select, Field } from "@/components/ui/Input";
+import { Input, Field } from "@/components/ui/Input";
 import { Sheet } from "@/components/ui/Sheet";
 import { Badge } from "@/components/ui/Badge";
+import { cn } from "@/lib/cn";
 import { repo } from "@/data/repository";
 import { shareContact } from "@/lib/contactShare";
 import type { Contact, ContactType } from "@/types";
+import { CONTACT_TYPES, CONTACT_TYPE_LABEL } from "@/types";
 
 export function ContactsEditor({
   projectId,
@@ -56,86 +49,36 @@ export function ContactsEditor({
     setFormOpen(true);
   }
 
-  const investors = contacts.filter((c) => c.type === "investor");
-  const contractors = contacts.filter((c) => c.type === "contractor");
-
   return (
     <section className="rounded-2xl bg-surface p-5 shadow-card">
       <div className="flex items-center justify-between">
-        <h2 className="font-semibold text-ink">Kontakty</h2>
+        <h2 className="flex items-center gap-2 font-semibold text-ink">
+          <Users size={18} className="text-brand-600" /> Kontakty
+        </h2>
         <Button variant="secondary" size="sm" onClick={openAdd}>
           <Plus size={16} /> Dodaj
         </Button>
       </div>
 
-      <Group
-        title="Inwestor"
-        icon={<User size={15} />}
-        items={investors}
-        onEdit={openEdit}
-        onShare={share}
-        onRemove={remove}
-        empty="Brak danych inwestora."
-      />
-      <Group
-        title="Wykonawcy"
-        icon={<HardHat size={15} />}
-        items={contractors}
-        onEdit={openEdit}
-        onShare={share}
-        onRemove={remove}
-        empty="Brak wykonawców."
-      />
-
-      <ContactForm
-        open={formOpen}
-        onClose={() => setFormOpen(false)}
-        projectId={projectId}
-        initial={editing}
-        onSaved={() => {
-          reload();
-          onChanged();
-        }}
-      />
-    </section>
-  );
-}
-
-function Group({
-  title,
-  icon,
-  items,
-  onEdit,
-  onShare,
-  onRemove,
-  empty,
-}: {
-  title: string;
-  icon: React.ReactNode;
-  items: Contact[];
-  onEdit: (c: Contact) => void;
-  onShare: (c: Contact) => void;
-  onRemove: (id: string) => void;
-  empty: string;
-}) {
-  return (
-    <div className="mt-4">
-      <p className="mb-2 flex items-center gap-1.5 text-sm font-medium text-muted">
-        {icon} {title}
-      </p>
-      {items.length === 0 ? (
-        <p className="text-sm text-faint">{empty}</p>
+      {contacts.length === 0 ? (
+        <p className="mt-4 text-sm text-faint">Brak kontaktów.</p>
       ) : (
-        <ul className="space-y-2">
-          {items.map((c) => (
+        <ul className="mt-4 space-y-2">
+          {contacts.map((c) => (
             <li key={c.id} className="rounded-xl bg-inset p-3">
               <div className="flex items-start gap-3">
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium text-ink">{c.person}</span>
-                    {c.role && <Badge tone="blue">{c.role}</Badge>}
+                    {c.types.map((t) => (
+                      <Badge key={t} tone="blue">
+                        {CONTACT_TYPE_LABEL[t]}
+                      </Badge>
+                    ))}
                   </div>
-                  {c.company && <p className="text-sm text-muted">{c.company}</p>}
+                  {c.company && (
+                    <p className="text-sm text-muted">{c.company}</p>
+                  )}
                   <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm">
                     {c.phone && (
                       <a
@@ -156,13 +99,13 @@ function Group({
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-0.5">
-                  <IconBtn label="Udostępnij" onClick={() => onShare(c)}>
+                  <IconBtn label="Udostępnij" onClick={() => share(c)}>
                     <Share2 size={16} />
                   </IconBtn>
-                  <IconBtn label="Edytuj" onClick={() => onEdit(c)}>
+                  <IconBtn label="Edytuj" onClick={() => openEdit(c)}>
                     <Pencil size={16} />
                   </IconBtn>
-                  <IconBtn label="Usuń" danger onClick={() => onRemove(c.id)}>
+                  <IconBtn label="Usuń" danger onClick={() => remove(c.id)}>
                     <Trash2 size={16} />
                   </IconBtn>
                 </div>
@@ -171,7 +114,18 @@ function Group({
           ))}
         </ul>
       )}
-    </div>
+
+      <ContactForm
+        open={formOpen}
+        onClose={() => setFormOpen(false)}
+        projectId={projectId}
+        initial={editing}
+        onSaved={() => {
+          reload();
+          onChanged();
+        }}
+      />
+    </section>
   );
 }
 
@@ -214,32 +168,37 @@ function ContactForm({
   initial?: Contact;
   onSaved: () => void;
 }) {
-  const [type, setType] = useState<ContactType>("contractor");
+  const [types, setTypes] = useState<ContactType[]>(["contractor"]);
   const [company, setCompany] = useState("");
   const [person, setPerson] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState("");
 
   useEffect(() => {
     if (!open) return;
-    setType(initial?.type ?? "contractor");
+    setTypes(initial?.types?.length ? initial.types : ["contractor"]);
     setCompany(initial?.company ?? "");
     setPerson(initial?.person ?? "");
     setPhone(initial?.phone ?? "");
     setEmail(initial?.email ?? "");
-    setRole(initial?.role ?? "");
   }, [open, initial]);
 
+  function toggleType(t: ContactType) {
+    setTypes((prev) =>
+      prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t]
+    );
+  }
+
+  const valid = person.trim().length > 0 && types.length > 0;
+
   async function save() {
-    if (!person.trim()) return;
+    if (!valid) return;
     const payload = {
-      type,
-      company: type === "contractor" && company.trim() ? company.trim() : null,
+      types,
+      company: company.trim() || null,
       person: person.trim(),
       phone: phone.trim() || null,
       email: email.trim() || null,
-      role: role.trim() || null,
     };
     if (initial) await repo.updateContact(initial.id, payload);
     else await repo.addContact(projectId, payload);
@@ -254,25 +213,35 @@ function ContactForm({
       title={initial ? "Edytuj kontakt" : "Nowy kontakt"}
     >
       <div className="space-y-4">
-        <Field label="Typ kontaktu">
-          <Select
-            value={type}
-            onChange={(e) => setType(e.target.value as ContactType)}
-          >
-            <option value="investor">Inwestor</option>
-            <option value="contractor">Wykonawca</option>
-          </Select>
-        </Field>
-
-        {type === "contractor" && (
-          <Field label="Firma">
-            <Input
-              value={company}
-              onChange={(e) => setCompany(e.target.value)}
-              placeholder="np. BudMax Sp. z o.o."
-            />
-          </Field>
-        )}
+        <div>
+          <span className="mb-1.5 block text-[13px] font-medium text-muted">
+            Typ kontaktu{" "}
+            <span className="font-normal text-faint">
+              (można wybrać kilka)
+            </span>
+          </span>
+          <div className="flex flex-wrap gap-2">
+            {CONTACT_TYPES.map(({ key, label }) => {
+              const active = types.includes(key);
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => toggleType(key)}
+                  aria-pressed={active}
+                  className={cn(
+                    "rounded-full px-3.5 py-2 text-sm font-medium transition",
+                    active
+                      ? "bg-brand-600 text-brand-ink"
+                      : "border border-line bg-surface text-muted hover:text-ink"
+                  )}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
         <Field label="Osoba">
           <Input
@@ -283,13 +252,11 @@ function ContactForm({
           />
         </Field>
 
-        <Field label="Rola">
+        <Field label="Firma" hint="opcjonalnie">
           <Input
-            value={role}
-            onChange={(e) => setRole(e.target.value)}
-            placeholder={
-              type === "investor" ? "np. Inwestor" : "np. Kierownik budowy"
-            }
+            value={company}
+            onChange={(e) => setCompany(e.target.value)}
+            placeholder="np. BudMax Sp. z o.o."
           />
         </Field>
 
@@ -313,13 +280,18 @@ function ContactForm({
         </div>
 
         <div className="flex gap-2 pt-1">
-          <Button variant="secondary" size="lg" className="flex-1" onClick={onClose}>
+          <Button
+            variant="secondary"
+            size="lg"
+            className="flex-1"
+            onClick={onClose}
+          >
             Anuluj
           </Button>
           <Button
             size="lg"
             className="flex-1"
-            disabled={!person.trim()}
+            disabled={!valid}
             onClick={save}
           >
             {initial ? "Zapisz" : "Dodaj kontakt"}

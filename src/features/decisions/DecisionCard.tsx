@@ -1,18 +1,20 @@
-import { MapPin, CalendarClock, CheckCircle2, Pencil, Trash2 } from "lucide-react";
+import { CalendarClock, CheckCircle2, Pencil, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
+import { RoomTags, SectionLabel } from "@/components/ui/CardParts";
 import { formatDate } from "@/lib/utils";
+import { RichContent } from "@/lib/richText";
 import type { Contact, DesignDecision } from "@/types";
 
 export function DecisionCard({
   decision,
-  roomName,
-  approver,
+  roomNames,
+  approvers,
   onEdit,
   onDelete,
 }: {
   decision: DesignDecision;
-  roomName?: string;
-  approver?: Contact;
+  roomNames?: string[];
+  approvers?: Contact[];
   onEdit: () => void;
   onDelete: () => void;
 }) {
@@ -26,39 +28,53 @@ export function DecisionCard({
         </div>
 
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
             <Badge tone="blue">
               <CalendarClock size={12} /> {formatDate(decision.date)}
             </Badge>
-            {roomName && (
-              <span className="flex items-center gap-1 text-muted">
-                <MapPin size={13} /> {roomName}
-              </span>
-            )}
+            <RoomTags names={roomNames ?? []} />
           </div>
 
-          <p className="mt-2 whitespace-pre-wrap text-[15px] text-ink">
-            {decision.decision}
-          </p>
+          {/* Decyzja — główne, wyraźne sformułowanie */}
+          <RichContent
+            value={decision.decision}
+            className="mt-2 text-[15px] font-medium text-ink"
+          />
 
-          {decision.reason && (
-            <p className="mt-1.5 text-sm text-muted">
-              <span className="font-medium text-ink">Powód: </span>
-              {decision.reason}
-            </p>
+          {/* Opis — oddzielony wizualnie blok */}
+          {decision.description && (
+            <div className="mt-3 rounded-xl bg-inset p-3">
+              <SectionLabel>Opis</SectionLabel>
+              <RichContent
+                value={decision.description}
+                className="text-sm text-ink"
+              />
+            </div>
           )}
 
-          {approver && (
-            <p className="mt-1.5 flex items-center gap-1.5 text-sm text-emerald-600 dark:text-emerald-400">
-              <CheckCircle2 size={15} />
-              Zatwierdził:{" "}
-              <span className="font-medium">{approver.person}</span>
+          {/* Powód — osobna, opisana sekcja */}
+          {decision.reason && (
+            <div className="mt-3">
+              <SectionLabel>Powód</SectionLabel>
+              <p className="whitespace-pre-wrap text-sm text-muted">
+                {decision.reason}
+              </p>
+            </div>
+          )}
+
+          {approvers && approvers.length > 0 && (
+            <p className="mt-3 flex flex-wrap items-center gap-x-1.5 text-sm text-emerald-600 dark:text-emerald-400">
+              <CheckCircle2 size={15} className="shrink-0" />
+              {approvers.length === 1 ? "Zatwierdził:" : "Zatwierdzili:"}{" "}
+              <span className="font-medium">
+                {approvers.map((a) => a.person).join(", ")}
+              </span>
             </p>
           )}
         </div>
       </div>
 
-      <div className="mt-2 flex justify-end gap-2">
+      <div className="mt-3 flex justify-end gap-2">
         <button
           onClick={onEdit}
           className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-muted hover:bg-inset hover:text-ink"

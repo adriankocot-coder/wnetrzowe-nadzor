@@ -6,6 +6,7 @@ import type {
   VisitReport,
 } from "@/types";
 import { formatDate } from "./utils";
+import { toHtml } from "./richText";
 
 export type SectionKey = "reports" | "decisions" | "topics" | "acceptance";
 
@@ -13,6 +14,7 @@ export interface ExportData {
   project: Project;
   dateFrom: string | null;
   dateTo: string | null;
+  lastExportAt: string | null; // poprzednie wygenerowanie PDF (pkt 6)
   sections: Record<SectionKey, boolean>;
   reports: VisitReport[];
   decisions: DesignDecision[];
@@ -78,6 +80,9 @@ const ACC_STATUS: Record<string, string> = {
 
 function buildHtml(d: ExportData): string {
   const now = new Date().toLocaleString("pl-PL");
+  const lastExport = d.lastExportAt
+    ? new Date(d.lastExportAt).toLocaleString("pl-PL")
+    : null;
   const rangeLabel =
     d.dateFrom || d.dateTo
       ? `Zakres: ${d.dateFrom ? formatDate(d.dateFrom) : "…"} – ${
@@ -94,7 +99,10 @@ function buildHtml(d: ExportData): string {
         d.reports.length,
         d.reports
           .map((r) => {
-            const room = r.roomId ? d.roomById.get(r.roomId) : null;
+            const rooms = r.roomIds
+              .map((id) => d.roomById.get(id))
+              .filter(Boolean)
+              .join(", ");
             const resp = r.responsibleContactId
               ? d.contactById.get(r.responsibleContactId)
               : null;
@@ -104,11 +112,11 @@ function buildHtml(d: ExportData): string {
               .join("");
             return card(`
               <div class="rhead"><h3>${esc(r.topic)}</h3>
-                <div class="meta">${room ? `📍 ${esc(room)}` : ""} ${
+                <div class="meta">${rooms ? `📍 ${esc(rooms)}` : ""} ${
               r.dueDate ? `· 📅 ${formatDate(r.dueDate)}` : ""
             }</div></div>
-              ${r.stage ? `<p><b>Etap prac:</b> ${esc(r.stage)}</p>` : ""}
-              ${r.agreement ? `<p><b>Ustalenie:</b> ${esc(r.agreement)}</p>` : ""}
+              ${r.stage ? `<div class="fld"><b>Etap prac:</b> ${toHtml(r.stage)}</div>` : ""}
+              ${r.agreement ? `<div class="fld"><b>Ustalenie:</b> ${toHtml(r.agreement)}</div>` : ""}
               ${resp ? `<p><b>Odpowiedzialny:</b> ${esc(resp)}</p>` : ""}
               ${r.tags.length ? `<p class="tags">${r.tags.map((t) => `<span class="tag">#${esc(t)}</span>`).join("")}</p>` : ""}
               ${imgs ? `<div class="atts">${imgs}</div>` : ""}
@@ -126,16 +134,22 @@ function buildHtml(d: ExportData): string {
         d.decisions.length,
         d.decisions
           .map((dec) => {
-            const room = dec.roomId ? d.roomById.get(dec.roomId) : null;
-            const appr = dec.approvedByContactId
-              ? d.contactById.get(dec.approvedByContactId)
-              : null;
+            const rooms = dec.roomIds
+              .map((id) => d.roomById.get(id))
+              .filter(Boolean)
+              .join(", ");
+            const apprNames = dec.approvedByContactIds
+              .map((id) => d.contactById.get(id))
+              .filter(Boolean) as string[];
+            const apprLabel =
+              apprNames.length > 1 ? "Zatwierdzili" : "Zatwierdził";
             return card(`
               <div class="rhead"><h3>Decyzja nr ${dec.number}</h3>
-                <div class="meta">📅 ${formatDate(dec.date)} ${room ? `· 📍 ${esc(room)}` : ""}</div></div>
-              <p>${esc(dec.decision)}</p>
+                <div class="meta">📅 ${formatDate(dec.date)} ${rooms ? `· 📍 ${esc(rooms)}` : ""}</div></div>
+              <div class="fld">${toHtml(dec.decision)}</div>
+              ${dec.description ? `<div class="fld"><b>Opis:</b> ${toHtml(dec.description)}</div>` : ""}
               ${dec.reason ? `<p><b>Powód:</b> ${esc(dec.reason)}</p>` : ""}
-              ${appr ? `<p><b>Zatwierdził:</b> ${esc(appr)}</p>` : ""}
+              ${apprNames.length ? `<p><b>${apprLabel}:</b> ${esc(apprNames.join(", "))}</p>` : ""}
             `);
           })
           .join("")
@@ -158,7 +172,7 @@ function buildHtml(d: ExportData): string {
                 <div class="meta">${TOPIC_STATUS[t.status]}${
               t.dueDate ? ` · 📅 ${formatDate(t.dueDate)}` : ""
             }</div></div>
-              ${t.description ? `<p>${esc(t.description)}</p>` : ""}
+              ${t.description ? `<div class="fld">${toHtml(t.description)}</div>` : ""}
               ${resp ? `<p><b>Odpowiedzialny:</b> ${esc(resp)}</p>` : ""}
             `);
           })
@@ -213,6 +227,12 @@ function buildHtml(d: ExportData): string {
     .num{color:#97a0b0;font-weight:400;font-size:12px}
     .meta{color:#5b6472;font-size:12px;white-space:nowrap}
     p{line-height:1.5;margin:5px 0}
+    .fld{margin:5px 0;line-height:1.5}
+    .fld p{margin:3px 0}
+    .fld ul,.fld ol{margin:4px 0;padding-left:22px}
+    .fld ul{list-style:disc}.fld ol{list-style:decimal}
+    .fld li{margin:2px 0}
+    .fld strong,.fld b{font-weight:700}
     .tag{display:inline-block;background:#efe9fc;color:#4923cc;font-size:11px;padding:2px 8px;border-radius:999px;margin-right:6px}
     .atts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
     .att{width:150px;height:112px;object-fit:cover;border-radius:8px;border:1px solid #e6e8ef}
@@ -228,7 +248,9 @@ function buildHtml(d: ExportData): string {
     <header>
       <h1>Dokumentacja nadzoru — ${esc(d.project.name)}</h1>
       <div class="sub">${esc(d.project.location)}</div>
-      <div class="gen">Wygenerowano: ${now} · ${rangeLabel}</div>
+      <div class="gen">Wygenerowano: ${now} · ${rangeLabel}${
+    lastExport ? ` · Poprzedni eksport: ${lastExport}` : ""
+  }</div>
     </header>
     ${parts.join("") || "<p class='empty'>Brak danych do wyeksportowania.</p>"}
     <footer>wnetrzowe.pl — nadzór autorski</footer>

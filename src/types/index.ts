@@ -19,6 +19,7 @@ export interface Project {
   createdAt: ISODateTime;
   updatedAt: ISODateTime;
   lastActivityAt: ISODateTime;
+  lastExportAt?: ISODateTime | null; // ostatnie wygenerowanie PDF
 }
 
 export interface Room {
@@ -29,17 +30,36 @@ export interface Room {
   sortOrder: number;
 }
 
-export type ContactType = "investor" | "contractor";
+export type ContactType =
+  | "investor"
+  | "contractor"
+  | "distributor"
+  | "carpenter"
+  | "other";
+
+// Kolejność i etykiety typów kontaktu (jedno źródło prawdy dla UI).
+export const CONTACT_TYPES: { key: ContactType; label: string }[] = [
+  { key: "investor", label: "Inwestor" },
+  { key: "contractor", label: "Wykonawca" },
+  { key: "distributor", label: "Dystrybutor" },
+  { key: "carpenter", label: "Stolarz" },
+  { key: "other", label: "Inny" },
+];
+
+export const CONTACT_TYPE_LABEL: Record<ContactType, string> =
+  Object.fromEntries(CONTACT_TYPES.map((t) => [t.key, t.label])) as Record<
+    ContactType,
+    string
+  >;
 
 export interface Contact {
   id: ID;
   projectId: ID;
-  type: ContactType;
-  company: string | null; // dla wykonawcy
+  types: ContactType[]; // kontakt może mieć kilka typów
+  company: string | null;
   person: string;
   phone: string | null;
   email: string | null;
-  role: string | null; // np. "Kierownik budowy", "Elektryk"
 }
 
 // ---------- Moduły (kolejne iteracje) ----------
@@ -47,7 +67,7 @@ export interface Contact {
 export interface VisitReport {
   id: ID;
   projectId: ID;
-  roomId: ID | null;
+  roomIds: ID[]; // raport może dotyczyć kilku pomieszczeń
   stage: string; // Etap prac
   topic: string; // Temat
   agreement: string; // Ustalenie
@@ -72,10 +92,11 @@ export interface DesignDecision {
   projectId: ID;
   number: number; // auto per projekt
   date: ISODate;
-  roomId: ID | null;
+  roomIds: ID[]; // decyzja może dotyczyć kilku pomieszczeń
   decision: string;
+  description: string; // dodatkowy opis (pkt 8)
   reason: string;
-  approvedByContactId: ID | null;
+  approvedByContactIds: ID[]; // decyzję może zatwierdzić kilka osób
   createdAt: ISODateTime;
   updatedAt: ISODateTime;
 }

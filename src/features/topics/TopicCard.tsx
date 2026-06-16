@@ -2,6 +2,7 @@ import { CalendarClock, UserCheck, Pencil, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/utils";
+import { RichContent } from "@/lib/richText";
 import type { Contact, OpenTopic, OpenTopicStatus } from "@/types";
 import { STATUS_META, STATUS_ORDER } from "./status";
 
@@ -39,9 +40,10 @@ export function TopicCard({
             {topic.title}
           </h3>
           {topic.description && (
-            <p className="mt-1 whitespace-pre-wrap text-sm text-muted">
-              {topic.description}
-            </p>
+            <RichContent
+              value={topic.description}
+              className="mt-1 text-sm text-muted"
+            />
           )}
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
             {contact && (

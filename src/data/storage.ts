@@ -1,4 +1,4 @@
-import type { Database } from "@/types";
+import type { Contact, Database } from "@/types";
 import { supabase, isSupabaseConfigured } from "./supabase/client";
 
 const KEY = "asystent-nadzoru/db/v1";
@@ -27,11 +27,50 @@ let cache: Database | null = null;
 let currentUserId: string | null = null;
 let pushTimer: ReturnType<typeof setTimeout> | null = null;
 
+// Normalizacja danych zapisanych w starszych wersjach schematu
+// (baza to jeden dokument JSON, więc migracje robimy w locie przy odczycie).
+// ZASADA: migracja jest ADDYTYWNA — tylko uzupełniamy brakujące, nowe pola.
+// NIGDY nie usuwamy ani nie nadpisujemy istniejących wartości, więc gotowe
+// projekty pozostają nienaruszone (stare pola type/role/roomId zostają w danych
+// jako nieużywane — pełna odwracalność).
+function migrate(db: Database): Database {
+  for (const c of db.contacts as (typeof db.contacts[number] & {
+    type?: string;
+  })[]) {
+    if (!Array.isArray(c.types)) {
+      c.types = c.type ? [c.type as Contact["types"][number]] : ["other"];
+    }
+    if (c.types.length === 0) c.types = ["other"];
+  }
+  for (const r of db.visitReports as (typeof db.visitReports[number] & {
+    roomId?: string | null;
+  })[]) {
+    if (!Array.isArray(r.roomIds)) {
+      r.roomIds = r.roomId ? [r.roomId] : [];
+    }
+  }
+  for (const d of db.designDecisions as (typeof db.designDecisions[number] & {
+    roomId?: string | null;
+    approvedByContactId?: string | null;
+  })[]) {
+    if (!Array.isArray(d.roomIds)) {
+      d.roomIds = d.roomId ? [d.roomId] : [];
+    }
+    if (typeof d.description !== "string") d.description = "";
+    if (!Array.isArray(d.approvedByContactIds)) {
+      d.approvedByContactIds = d.approvedByContactId
+        ? [d.approvedByContactId]
+        : [];
+    }
+  }
+  return db;
+}
+
 function readLocal(): Database {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return emptyDb();
-    return { ...emptyDb(), ...(JSON.parse(raw) as Partial<Database>) };
+    return migrate({ ...emptyDb(), ...(JSON.parse(raw) as Partial<Database>) });
   } catch {
     return emptyDb();
   }
@@ -100,7 +139,7 @@ export async function activateCloud(userId: string): Promise<void> {
       .maybeSingle();
     if (error) return; // brak sieci → zostajemy na danych lokalnych
     if (data?.data) {
-      cache = { ...emptyDb(), ...(data.data as Partial<Database>) };
+      cache = migrate({ ...emptyDb(), ...(data.data as Partial<Database>) });
       writeLocal(cache);
     } else {
       // pierwsze logowanie — migracja danych lokalnych do chmury

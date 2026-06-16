@@ -2,7 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { FileText, FileDown } from "lucide-react";
 import { Fab } from "@/components/ui/Fab";
 import { Button } from "@/components/ui/Button";
+import { SortToggle } from "@/components/ui/SortToggle";
+import { DateRangeFilter } from "@/components/ui/DateRangeFilter";
 import { cn } from "@/lib/cn";
+import { dateInRange, groupByMonth, monthLabel, type SortDir } from "@/lib/utils";
 import { repo } from "@/data/repository";
 import type { Contact, Project, Room, VisitReport } from "@/types";
 import { ExportSheet } from "@/features/export/ExportSheet";
@@ -19,6 +22,9 @@ export function ReportsTab({ projectId }: { projectId: string }) {
   const [exportOpen, setExportOpen] = useState(false);
   const [editing, setEditing] = useState<VisitReport | undefined>();
   const [tag, setTag] = useState<string | null>(null);
+  const [dir, setDir] = useState<SortDir>("desc");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
 
   async function reload() {
     const [r, rm, c, p] = await Promise.all([
@@ -51,21 +57,20 @@ export function ReportsTab({ projectId }: { projectId: string }) {
   }, [reports]);
 
   const visible = useMemo(
-    () => (tag ? reports.filter((r) => r.tags.includes(tag)) : reports),
-    [reports, tag]
+    () =>
+      reports.filter(
+        (r) =>
+          (!tag || r.tags.includes(tag)) &&
+          dateInRange(r.dueDate ?? r.createdAt, from, to)
+      ),
+    [reports, tag, from, to]
   );
 
-  const groups = useMemo(() => {
-    const map = new Map<string, VisitReport[]>();
-    for (const r of visible) {
-      const d = new Date(r.dueDate ?? r.createdAt);
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-      const arr = map.get(key) ?? [];
-      arr.push(r);
-      map.set(key, arr);
-    }
-    return [...map.entries()].sort((a, b) => b[0].localeCompare(a[0]));
-  }, [visible]);
+  // Domyślnie grupujemy wg daty wprowadzenia (createdAt); kierunek przełączalny.
+  const groups = useMemo(
+    () => groupByMonth(visible, (r) => r.createdAt, dir),
+    [visible, dir]
+  );
 
   function openAdd() {
     setEditing(undefined);
@@ -87,12 +92,28 @@ export function ReportsTab({ projectId }: { projectId: string }) {
         <p className="mt-8 text-center text-muted">Wczytywanie…</p>
       ) : (
         <>
-          <div className="mb-3 flex items-center justify-between gap-3">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
             <span className="text-sm text-muted">
               {visible.length}{" "}
               {visible.length === 1 ? "raport" : "raportów"}
             </span>
-            <Button variant="secondary" size="sm" onClick={() => setExportOpen(true)}>
+            {reports.length > 0 && (
+              <>
+                <SortToggle dir={dir} onChange={setDir} />
+                <DateRangeFilter
+                  from={from}
+                  to={to}
+                  onFrom={setFrom}
+                  onTo={setTo}
+                />
+              </>
+            )}
+            <Button
+              variant="secondary"
+              size="sm"
+              className="ml-auto"
+              onClick={() => setExportOpen(true)}
+            >
               <FileDown size={16} /> Eksport PDF
             </Button>
           </div>
@@ -117,7 +138,9 @@ export function ReportsTab({ projectId }: { projectId: string }) {
 
               {visible.length === 0 ? (
                 <p className="mt-8 text-center text-faint">
-                  Brak raportów z tagiem „#{tag}".
+                  {tag
+                    ? `Brak raportów z tagiem „#${tag}".`
+                    : "Brak raportów dla wybranych filtrów."}
                 </p>
               ) : (
                 <div className="space-y-6">
@@ -131,9 +154,9 @@ export function ReportsTab({ projectId }: { projectId: string }) {
                           <ReportCard
                             key={r.id}
                             report={r}
-                            roomName={
-                              r.roomId ? roomById.get(r.roomId)?.name : undefined
-                            }
+                            roomNames={r.roomIds
+                              .map((id) => roomById.get(id)?.name)
+                              .filter((n): n is string => !!n)}
                             contact={
                               r.responsibleContactId
                                 ? contactById.get(r.responsibleContactId)
@@ -198,14 +221,6 @@ function Chip({
       {children}
     </button>
   );
-}
-
-function monthLabel(key: string): string {
-  const [y, m] = key.split("-").map(Number);
-  return new Date(y, m - 1, 1).toLocaleDateString("pl-PL", {
-    month: "long",
-    year: "numeric",
-  });
 }
 
 function EmptyState({ onAdd }: { onAdd: () => void }) {

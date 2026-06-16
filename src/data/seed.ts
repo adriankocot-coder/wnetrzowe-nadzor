@@ -22,20 +22,18 @@ export async function seedIfEmpty(): Promise<void> {
   await repo.addRoom(p1.id, { name: "Sypialnia", areaM2: 18 });
   await repo.addRoom(p1.id, { name: "Łazienka", areaM2: 7.5 });
   await repo.addContact(p1.id, {
-    type: "investor",
+    types: ["investor"],
     company: null,
     person: "Anna Kowalska",
     phone: "601 234 567",
     email: "anna.kowalska@example.com",
-    role: "Inwestor",
   });
   await repo.addContact(p1.id, {
-    type: "contractor",
+    types: ["contractor"],
     company: "BudMax Sp. z o.o.",
     person: "Piotr Nowak",
     phone: "602 111 222",
     email: "p.nowak@budmax.pl",
-    role: "Kierownik budowy",
   });
 
   const p2 = await repo.createProject({

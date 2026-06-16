@@ -1,7 +1,9 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ListChecks } from "lucide-react";
 import { Fab } from "@/components/ui/Fab";
+import { SortToggle } from "@/components/ui/SortToggle";
 import { cn } from "@/lib/cn";
+import { groupByMonth, monthLabel, type SortDir } from "@/lib/utils";
 import { repo } from "@/data/repository";
 import type { Contact, OpenTopic, OpenTopicStatus } from "@/types";
 import { TopicForm } from "./TopicForm";
@@ -15,6 +17,7 @@ export function TopicsTab({ projectId }: { projectId: string }) {
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<Filter>("all");
+  const [dir, setDir] = useState<SortDir>("desc");
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<OpenTopic | undefined>();
 
@@ -52,6 +55,11 @@ export function TopicsTab({ projectId }: { projectId: string }) {
     () =>
       filter === "all" ? topics : topics.filter((t) => t.status === filter),
     [topics, filter]
+  );
+
+  const groups = useMemo(
+    () => groupByMonth(filtered, (t) => t.createdAt, dir),
+    [filtered, dir]
   );
 
   function openAdd() {
@@ -98,37 +106,36 @@ export function TopicsTab({ projectId }: { projectId: string }) {
           Brak tematów dla wybranego statusu.
         </p>
       ) : (
-        <div className="space-y-3">
-          {filtered.map((t, i) => {
-            const prev = filtered[i - 1];
-            const showClosedSep =
-              t.status === "closed" && prev && prev.status !== "closed";
-            return (
-              <Fragment key={t.id}>
-                {showClosedSep && (
-                  <div className="flex items-center gap-3 pb-1 pt-3">
-                    <span className="h-px flex-1 bg-line" />
-                    <span className="text-xs font-medium uppercase tracking-wide text-faint">
-                      Zamknięte
-                    </span>
-                    <span className="h-px flex-1 bg-line" />
-                  </div>
-                )}
-                <TopicCard
-                  topic={t}
-                  contact={
-                    t.responsibleContactId
-                      ? contactById.get(t.responsibleContactId)
-                      : undefined
-                  }
-                  onStatusChange={(s) => changeStatus(t, s)}
-                  onEdit={() => openEdit(t)}
-                  onDelete={() => remove(t)}
-                />
-              </Fragment>
-            );
-          })}
-        </div>
+        <>
+          <div className="mb-3 flex justify-end">
+            <SortToggle dir={dir} onChange={setDir} />
+          </div>
+          <div className="space-y-6">
+            {groups.map(([key, items]) => (
+              <section key={key}>
+                <h2 className="mb-2 px-1 text-sm font-semibold text-muted">
+                  {monthLabel(key)}
+                </h2>
+                <div className="space-y-3">
+                  {items.map((t) => (
+                    <TopicCard
+                      key={t.id}
+                      topic={t}
+                      contact={
+                        t.responsibleContactId
+                          ? contactById.get(t.responsibleContactId)
+                          : undefined
+                      }
+                      onStatusChange={(s) => changeStatus(t, s)}
+                      onEdit={() => openEdit(t)}
+                      onDelete={() => remove(t)}
+                    />
+                  ))}
+                </div>
+              </section>
+            ))}
+          </div>
+        </>
       )}
 
       <Fab onClick={openAdd} label="Nowy temat" />

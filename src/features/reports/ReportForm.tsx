@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { ImagePlus, X, Loader2 } from "lucide-react";
 import { Sheet } from "@/components/ui/Sheet";
 import { Button } from "@/components/ui/Button";
-import { Input, Textarea, Select, Field } from "@/components/ui/Input";
+import { Input, Select, Field } from "@/components/ui/Input";
+import { RichEditor } from "@/components/ui/RichEditor";
+import { RoomMultiSelect } from "@/components/ui/RoomMultiSelect";
 import { repo } from "@/data/repository";
 import { fileToAttachment } from "@/lib/image";
 import type { Contact, ReportAttachment, Room, VisitReport } from "@/types";
@@ -25,7 +27,7 @@ export function ReportForm({
   onSaved: () => void;
 }) {
   const [stage, setStage] = useState("");
-  const [roomId, setRoomId] = useState("");
+  const [roomIds, setRoomIds] = useState<string[]>([]);
   const [topic, setTopic] = useState("");
   const [agreement, setAgreement] = useState("");
   const [responsibleId, setResponsibleId] = useState("");
@@ -39,7 +41,7 @@ export function ReportForm({
   useEffect(() => {
     if (!open) return;
     setStage(initial?.stage ?? "");
-    setRoomId(initial?.roomId ?? "");
+    setRoomIds(initial?.roomIds ?? []);
     setTopic(initial?.topic ?? "");
     setAgreement(initial?.agreement ?? "");
     setResponsibleId(initial?.responsibleContactId ?? "");
@@ -79,7 +81,7 @@ export function ReportForm({
         stage,
         topic,
         agreement,
-        roomId: roomId || null,
+        roomIds,
         responsibleContactId: responsibleId || null,
         dueDate: dueDate || null,
         tags,
@@ -113,38 +115,34 @@ export function ReportForm({
           />
         </Field>
 
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Pomieszczenie">
-            <Select value={roomId} onChange={(e) => setRoomId(e.target.value)}>
-              <option value="">— całość / brak —</option>
-              {rooms.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Data">
-            <Input
-              type="date"
-              value={dueDate}
-              onChange={(e) => setDueDate(e.target.value)}
-            />
-          </Field>
-        </div>
+        <Field label="Pomieszczenia" hint="opcjonalnie — można wybrać kilka">
+          <RoomMultiSelect
+            rooms={rooms}
+            selected={roomIds}
+            onChange={setRoomIds}
+          />
+        </Field>
+
+        <Field label="Data">
+          <Input
+            type="date"
+            value={dueDate}
+            onChange={(e) => setDueDate(e.target.value)}
+          />
+        </Field>
 
         <Field label="Etap prac">
-          <Textarea
+          <RichEditor
             value={stage}
-            onChange={(e) => setStage(e.target.value)}
+            onChange={setStage}
             placeholder="np. Stan surowy zamknięty, trwają prace instalacyjne"
           />
         </Field>
 
         <Field label="Ustalenie">
-          <Textarea
+          <RichEditor
             value={agreement}
-            onChange={(e) => setAgreement(e.target.value)}
+            onChange={setAgreement}
             placeholder="Co zostało ustalone na wizycie…"
           />
         </Field>

@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Sheet } from "@/components/ui/Sheet";
 import { Button } from "@/components/ui/Button";
-import { Input, Textarea, Select, Field } from "@/components/ui/Input";
+import { Input, Select, Field } from "@/components/ui/Input";
+import { RichEditor } from "@/components/ui/RichEditor";
 import { repo } from "@/data/repository";
 import type { Contact, OpenTopic, OpenTopicStatus } from "@/types";
 import { STATUS_META, STATUS_ORDER } from "./status";
@@ -107,9 +108,9 @@ export function TopicForm({
         </div>
 
         <Field label="Opis">
-          <Textarea
+          <RichEditor
             value={description}
-            onChange={(e) => setDescription(e.target.value)}
+            onChange={setDescription}
             placeholder="Szczegóły tematu do rozwiązania…"
           />
         </Field>

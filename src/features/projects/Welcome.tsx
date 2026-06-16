@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Menu, Search, Plus, ArrowRight } from "lucide-react";
 import { useChrome } from "@/components/chrome";
 import { Logo } from "@/components/Logo";
+import { AnimalMascot } from "@/components/AnimalMascot";
 import { Button } from "@/components/ui/Button";
 import { repo, type ProjectSummary } from "@/data/repository";
 import { seedIfEmpty } from "@/data/seed";
@@ -64,12 +65,17 @@ export function Welcome() {
 
       <main className="mx-auto max-w-3xl px-4 pb-24 pt-6">
         <Logo withText={false} className="mb-5 [&>span]:h-14 [&>span]:w-14 [&_svg]:!h-7 [&_svg]:!w-7" />
-        <h1 className="text-3xl font-semibold tracking-tight text-ink">
-          {greeting()}
-        </h1>
-        <p className="mt-1 text-[15px] text-muted">
-          Wybierz projekt, aby kontynuować, albo dodaj nowy.
-        </p>
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-semibold tracking-tight text-ink">
+              {greeting()}
+            </h1>
+            <p className="mt-1 text-[15px] text-muted">
+              Wybierz projekt, aby kontynuować, albo dodaj nowy.
+            </p>
+          </div>
+          <AnimalMascot className="h-20 w-20 shrink-0 sm:h-24 sm:w-24" />
+        </div>
 
         <div className="mt-6 flex flex-wrap gap-2">
           <Button size="lg" onClick={() => setAdding(true)}>

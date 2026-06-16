@@ -16,7 +16,7 @@ import type {
   Room,
   VisitReport,
 } from "@/types";
-import { ACCEPTANCE_TEMPLATE } from "@/types";
+import { ACCEPTANCE_TEMPLATE, CONTACT_TYPE_LABEL } from "@/types";
 import { loadDb, saveDb } from "./storage";
 import { nowIso, uid } from "@/lib/utils";
 
@@ -134,6 +134,15 @@ export const repo = {
 
   async setProjectStatus(id: string, status: ProjectStatus): Promise<void> {
     await this.updateProject(id, { status });
+  },
+
+  // Zapamiętuje moment ostatniego wygenerowania PDF (pkt 6). Nie zmienia
+  // „ostatniej aktywności" ani historii — to czynność pomocnicza, nie edycja danych.
+  async markProjectExported(id: string): Promise<void> {
+    write((db) => {
+      const p = db.projects.find((x) => x.id === id);
+      if (p) p.lastExportAt = nowIso();
+    });
   },
 
   async deleteProject(id: string): Promise<void> {
@@ -300,7 +309,7 @@ export const repo = {
       stage: string;
       topic: string;
       agreement: string;
-      roomId: string | null;
+      roomIds: string[];
       responsibleContactId: string | null;
       dueDate: string | null;
       tags: string[];
@@ -310,7 +319,7 @@ export const repo = {
     const report: VisitReport = {
       id: uid(),
       projectId,
-      roomId: input.roomId,
+      roomIds: input.roomIds,
       stage: input.stage.trim(),
       topic: input.topic.trim(),
       agreement: input.agreement.trim(),
@@ -343,7 +352,7 @@ export const repo = {
         | "stage"
         | "topic"
         | "agreement"
-        | "roomId"
+        | "roomIds"
         | "responsibleContactId"
         | "dueDate"
         | "tags"
@@ -404,10 +413,11 @@ export const repo = {
     input: {
       number: number;
       date: string;
-      roomId: string | null;
+      roomIds: string[];
       decision: string;
+      description: string;
       reason: string;
-      approvedByContactId: string | null;
+      approvedByContactIds: string[];
     }
   ): Promise<DesignDecision> {
     const decision: DesignDecision = {
@@ -415,10 +425,11 @@ export const repo = {
       projectId,
       number: input.number,
       date: input.date,
-      roomId: input.roomId,
+      roomIds: input.roomIds,
       decision: input.decision.trim(),
+      description: input.description.trim(),
       reason: input.reason.trim(),
-      approvedByContactId: input.approvedByContactId,
+      approvedByContactIds: input.approvedByContactIds,
       createdAt: nowIso(),
       updatedAt: nowIso(),
     };
@@ -441,7 +452,13 @@ export const repo = {
     patch: Partial<
       Pick<
         DesignDecision,
-        "number" | "date" | "roomId" | "decision" | "reason" | "approvedByContactId"
+        | "number"
+        | "date"
+        | "roomIds"
+        | "decision"
+        | "description"
+        | "reason"
+        | "approvedByContactIds"
       >
     >
   ): Promise<void> {
@@ -973,13 +990,14 @@ export async function search(query: string): Promise<SearchResult[]> {
       });
   }
   for (const c of db.contacts) {
-    if (has(c.person, c.company, c.role, c.email, c.phone))
+    const typeLabels = c.types.map((t) => CONTACT_TYPE_LABEL[t]).join(", ");
+    if (has(c.person, c.company, typeLabels, c.email, c.phone))
       out.push({
         entity: "contact",
         projectId: c.projectId,
         projectName: projName.get(c.projectId) ?? "",
         title: c.person,
-        subtitle: [c.company, c.role].filter(Boolean).join(" · ") || "Kontakt",
+        subtitle: [c.company, typeLabels].filter(Boolean).join(" · ") || "Kontakt",
         tab: "dane",
       });
   }

@@ -1,7 +1,6 @@
 import { useState } from "react";
 import {
   ChevronDown,
-  MapPin,
   CalendarClock,
   UserCheck,
   Pencil,
@@ -10,19 +9,21 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Lightbox } from "@/components/ui/Lightbox";
+import { RoomTags, SectionLabel } from "@/components/ui/CardParts";
 import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/utils";
+import { RichContent, richToPlain } from "@/lib/richText";
 import type { Contact, ReportAttachment, VisitReport } from "@/types";
 
 export function ReportCard({
   report,
-  roomName,
+  roomNames,
   contact,
   onEdit,
   onDelete,
 }: {
   report: VisitReport;
-  roomName?: string;
+  roomNames?: string[];
   contact?: Contact;
   onEdit: () => void;
   onDelete: () => void;
@@ -35,19 +36,15 @@ export function ReportCard({
     due != null && due.getTime() < new Date().setHours(0, 0, 0, 0);
 
   return (
-    <div className="rounded-2xl bg-surface shadow-card">
+    <div className="overflow-hidden rounded-2xl bg-surface shadow-card">
       <button
         onClick={() => setOpen((v) => !v)}
         className="flex w-full items-start gap-3 p-4 text-left"
       >
         <div className="min-w-0 flex-1">
-          <h3 className="truncate font-semibold text-ink">{report.topic}</h3>
+          <RoomTags names={roomNames ?? []} className="mb-1.5" />
+          <h3 className="font-semibold text-ink">{report.topic}</h3>
           <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
-            {roomName && (
-              <span className="flex items-center gap-1 text-muted">
-                <MapPin size={13} /> {roomName}
-              </span>
-            )}
             {report.dueDate && (
               <Badge tone={overdue ? "red" : "blue"}>
                 <CalendarClock size={12} /> {formatDate(report.dueDate)}
@@ -66,7 +63,7 @@ export function ReportCard({
           </div>
           {!open && report.agreement && (
             <p className="mt-2 line-clamp-2 text-sm text-muted">
-              {report.agreement}
+              {richToPlain(report.agreement)}
             </p>
           )}
         </div>
@@ -81,9 +78,20 @@ export function ReportCard({
 
       {open && (
         <div className="space-y-3 border-t border-line px-4 pb-4 pt-3">
-          {report.stage && <Detail label="Etap prac" value={report.stage} />}
+          {report.stage && (
+            <div>
+              <SectionLabel>Etap prac</SectionLabel>
+              <RichContent value={report.stage} className="text-sm text-ink" />
+            </div>
+          )}
           {report.agreement && (
-            <Detail label="Ustalenie" value={report.agreement} />
+            <div className="rounded-xl bg-inset p-3">
+              <SectionLabel>Ustalenie</SectionLabel>
+              <RichContent
+                value={report.agreement}
+                className="text-sm text-ink"
+              />
+            </div>
           )}
           {contact && (
             <p className="flex items-center gap-1.5 text-sm text-muted">
@@ -146,17 +154,6 @@ export function ReportCard({
         downloadName={viewer?.name}
         onClose={() => setViewer(null)}
       />
-    </div>
-  );
-}
-
-function Detail({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <p className="text-xs font-medium uppercase tracking-wide text-faint">
-        {label}
-      </p>
-      <p className="mt-0.5 whitespace-pre-wrap text-sm text-ink">{value}</p>
     </div>
   );
 }

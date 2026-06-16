@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Pencil, Archive, ArchiveRestore } from "lucide-react";
+import {
+  Pencil,
+  Archive,
+  ArchiveRestore,
+  Trash2,
+  CheckCircle2,
+} from "lucide-react";
 import { AppHeader } from "@/components/AppHeader";
 import { Button } from "@/components/ui/Button";
 import { repo } from "@/data/repository";
@@ -26,6 +32,7 @@ export function ProjectDetail() {
   const navigate = useNavigate();
   const [project, setProject] = useState<Project | null | undefined>(undefined);
   const [editing, setEditing] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
   const activeTab = tab ?? "dane";
 
   async function reload() {
@@ -36,6 +43,13 @@ export function ProjectDetail() {
   useEffect(() => {
     reload();
   }, [projectId]);
+
+  // Auto-ukrywanie komunikatu (toast) po archiwizacji / przywróceniu.
+  useEffect(() => {
+    if (!toast) return;
+    const id = setTimeout(() => setToast(null), 2600);
+    return () => clearTimeout(id);
+  }, [toast]);
 
   if (project === undefined) {
     return <p className="p-8 text-center text-faint">Wczytywanie…</p>;
@@ -57,11 +71,22 @@ export function ProjectDetail() {
   const isActive = project.status === "active";
 
   async function toggleArchive() {
-    await repo.setProjectStatus(
-      project!.id,
-      isActive ? "archived" : "active"
-    );
+    await repo.setProjectStatus(project!.id, isActive ? "archived" : "active");
+    setToast(isActive ? "Projekt zarchiwizowany" : "Projekt przywrócony");
     reload();
+  }
+
+  async function deletePermanently() {
+    if (
+      !confirm(
+        `Trwale usunąć projekt „${project!.name}"?\n\n` +
+          "Usunięte zostaną też wszystkie pomieszczenia, kontakty, raporty, " +
+          "decyzje, tematy i odbiory. Tej operacji nie można cofnąć."
+      )
+    )
+      return;
+    await repo.deleteProject(project!.id);
+    navigate("/projekty");
   }
 
   return (
@@ -117,8 +142,14 @@ export function ProjectDetail() {
         )}
       </main>
 
+      {toast && (
+        <div className="fixed bottom-24 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full bg-brand-600 px-4 py-2.5 text-sm font-medium text-brand-ink shadow-pop">
+          <CheckCircle2 size={16} /> {toast}
+        </div>
+      )}
+
       {activeTab === "dane" && (
-        <div className="fixed bottom-6 left-1/2 z-30 -translate-x-1/2">
+        <div className="fixed bottom-6 left-1/2 z-30 flex -translate-x-1/2 gap-2">
           <Button
             variant={isActive ? "secondary" : "primary"}
             size="lg"
@@ -135,6 +166,16 @@ export function ProjectDetail() {
               </>
             )}
           </Button>
+          {!isActive && (
+            <Button
+              variant="danger"
+              size="lg"
+              onClick={deletePermanently}
+              className="shadow-card"
+            >
+              <Trash2 size={18} /> Usuń trwale
+            </Button>
+          )}
         </div>
       )}
 

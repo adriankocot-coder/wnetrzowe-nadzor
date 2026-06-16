@@ -1,4 +1,9 @@
 import type { Contact } from "@/types";
+import { CONTACT_TYPE_LABEL } from "@/types";
+
+function typesLabel(c: Contact): string {
+  return c.types.map((t) => CONTACT_TYPE_LABEL[t]).join(", ");
+}
 
 function vcard(c: Contact): string {
   const lines = [
@@ -6,7 +11,7 @@ function vcard(c: Contact): string {
     "VERSION:3.0",
     `FN:${c.person}`,
     c.company ? `ORG:${c.company}` : "",
-    c.role ? `TITLE:${c.role}` : "",
+    c.types.length ? `TITLE:${typesLabel(c)}` : "",
     c.phone ? `TEL;TYPE=CELL:${c.phone}` : "",
     c.email ? `EMAIL:${c.email}` : "",
     "END:VCARD",
@@ -17,7 +22,7 @@ function vcard(c: Contact): string {
 function humanText(c: Contact): string {
   return [
     c.person,
-    c.role,
+    typesLabel(c),
     c.company,
     c.phone ? `tel: ${c.phone}` : "",
     c.email,

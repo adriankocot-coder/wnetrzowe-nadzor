@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
 import { Sheet } from "@/components/ui/Sheet";
 import { Button } from "@/components/ui/Button";
-import { Input, Textarea, Select, Field } from "@/components/ui/Input";
+import { UserCheck } from "lucide-react";
+import { Input, Field } from "@/components/ui/Input";
+import { RichEditor } from "@/components/ui/RichEditor";
+import { RoomMultiSelect } from "@/components/ui/RoomMultiSelect";
+import { MultiSelect } from "@/components/ui/MultiSelect";
 import { repo } from "@/data/repository";
 import type { Contact, DesignDecision, Room } from "@/types";
 
@@ -28,10 +32,11 @@ export function DecisionForm({
 }) {
   const [number, setNumber] = useState("");
   const [date, setDate] = useState(todayIso());
-  const [roomId, setRoomId] = useState("");
+  const [roomIds, setRoomIds] = useState<string[]>([]);
   const [decision, setDecision] = useState("");
+  const [description, setDescription] = useState("");
   const [reason, setReason] = useState("");
-  const [approvedById, setApprovedById] = useState("");
+  const [approvedByIds, setApprovedByIds] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -39,17 +44,18 @@ export function DecisionForm({
     if (initial) {
       setNumber(String(initial.number));
       setDate(initial.date);
-      setRoomId(initial.roomId ?? "");
+      setRoomIds(initial.roomIds ?? []);
       setDecision(initial.decision);
+      setDescription(initial.description ?? "");
       setReason(initial.reason);
-      setApprovedById(initial.approvedByContactId ?? "");
+      setApprovedByIds(initial.approvedByContactIds ?? []);
     } else {
-      // tryb dodawania — podpowiedz kolejny numer automatyczny
       setDate(todayIso());
-      setRoomId("");
+      setRoomIds([]);
       setDecision("");
+      setDescription("");
       setReason("");
-      setApprovedById("");
+      setApprovedByIds([]);
       repo.nextDecisionNumber(projectId).then((n) => setNumber(String(n)));
     }
   }, [open, initial, projectId]);
@@ -68,10 +74,11 @@ export function DecisionForm({
       const payload = {
         number: Math.trunc(numberValue),
         date,
-        roomId: roomId || null,
+        roomIds,
         decision,
+        description,
         reason,
-        approvedByContactId: approvedById || null,
+        approvedByContactIds: approvedByIds,
       };
       if (initial) {
         await repo.updateDecision(initial.id, payload);
@@ -111,23 +118,28 @@ export function DecisionForm({
           </Field>
         </div>
 
-        <Field label="Pomieszczenie">
-          <Select value={roomId} onChange={(e) => setRoomId(e.target.value)}>
-            <option value="">— całość / brak —</option>
-            {rooms.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.name}
-              </option>
-            ))}
-          </Select>
+        <Field label="Pomieszczenia" hint="opcjonalnie — można wybrać kilka">
+          <RoomMultiSelect
+            rooms={rooms}
+            selected={roomIds}
+            onChange={setRoomIds}
+          />
         </Field>
 
         <Field label="Decyzja">
-          <Textarea
+          <RichEditor
             value={decision}
-            onChange={(e) => setDecision(e.target.value)}
+            onChange={setDecision}
             placeholder="np. Zmiana układu oświetlenia w salonie na liniowe"
             autoFocus
+          />
+        </Field>
+
+        <Field label="Opis">
+          <RichEditor
+            value={description}
+            onChange={setDescription}
+            placeholder="Dodatkowe szczegóły, kontekst, ustalenia…"
           />
         </Field>
 
@@ -139,19 +151,19 @@ export function DecisionForm({
           />
         </Field>
 
-        <Field label="Zatwierdził">
-          <Select
-            value={approvedById}
-            onChange={(e) => setApprovedById(e.target.value)}
-          >
-            <option value="">— brak —</option>
-            {contacts.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.person}
-                {c.company ? ` (${c.company})` : ""}
-              </option>
-            ))}
-          </Select>
+        <Field label="Zatwierdzili" hint="można wybrać kilka osób">
+          <MultiSelect
+            options={contacts.map((c) => ({
+              id: c.id,
+              label: c.person,
+              sub: c.company ?? undefined,
+            }))}
+            selected={approvedByIds}
+            onChange={setApprovedByIds}
+            placeholder="— brak —"
+            emptyText={'Brak kontaktów — dodaj je w zakładce „Dane".'}
+            icon={<UserCheck size={14} />}
+          />
         </Field>
 
         <div className="flex gap-2 pt-1">
