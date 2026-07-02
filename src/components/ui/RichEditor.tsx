@@ -1,10 +1,16 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Bold, List } from "lucide-react";
+import { cn } from "@/lib/cn";
 import { sanitizeHtml, toHtml } from "@/lib/richText";
 
 // Lekki edytor WYSIWYG (contentEditable + natywne komendy przeglądarki).
 // Formatowanie widać na żywo: **prawdziwe** pogrubienie i listy z bulletem
 // oraz wcięciem — bez znaczników (****/-). Treść przechowywana jako HTML.
+//
+// Pogrubienie jest DOMYŚLNIE WYŁĄCZONE: przy wejściu w pole normalizujemy
+// stan pisania (część przeglądarek, m.in. iOS Safari, potrafi dziedziczyć
+// aktywny stan bold w pustym/odzyskanym polu). Stan przycisków odzwierciedla
+// `queryCommandState`, więc widać, czy formatowanie jest aktywne.
 export function RichEditor({
   value,
   onChange,
@@ -20,6 +26,7 @@ export function RichEditor({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [empty, setEmpty] = useState(true);
+  const [active, setActive] = useState({ bold: false, list: false });
 
   // Ustaw treść z propsa, ale NIE w trakcie pisania (gdy edytor ma fokus),
   // żeby nie „przeskakiwał" kursor. Wywoła się przy otwarciu formularza.
@@ -35,6 +42,24 @@ export function RichEditor({
     if (autoFocus) ref.current?.focus();
   }, [autoFocus]);
 
+  // Odśwież podświetlenie przycisków wg aktualnego stanu zaznaczenia.
+  const refreshActive = useCallback(() => {
+    if (document.activeElement !== ref.current) return;
+    try {
+      setActive({
+        bold: document.queryCommandState("bold"),
+        list: document.queryCommandState("insertUnorderedList"),
+      });
+    } catch {
+      /* przeglądarka bez queryCommandState — ignorujemy */
+    }
+  }, []);
+
+  useEffect(() => {
+    document.addEventListener("selectionchange", refreshActive);
+    return () => document.removeEventListener("selectionchange", refreshActive);
+  }, [refreshActive]);
+
   function emit() {
     const el = ref.current;
     if (!el) return;
@@ -42,20 +67,41 @@ export function RichEditor({
     onChange(isElementEmpty(el) ? "" : sanitizeHtml(el.innerHTML));
   }
 
+  // Wejście w pole: pogrubienie startuje WYŁĄCZONE. Niektóre przeglądarki
+  // (np. iOS Safari) wchodzą w aktywny stan bold dla pustego/odzyskanego
+  // contentEditable — tu go zerujemy, żeby pisanie było normalną wagą.
+  function handleFocus() {
+    try {
+      document.execCommand("styleWithCSS", false, "false");
+      if (document.queryCommandState("bold")) {
+        document.execCommand("bold", false);
+      }
+    } catch {
+      /* brak wsparcia execCommand — nic nie robimy */
+    }
+    refreshActive();
+  }
+
   function exec(command: string) {
     ref.current?.focus();
     document.execCommand(command, false);
     emit();
+    refreshActive();
   }
 
   return (
     <div className="rounded-xl border border-line bg-surface transition focus-within:border-brand-500 focus-within:ring-4 focus-within:ring-brand-500/15">
       <div className="flex items-center gap-1 border-b border-line px-2 py-1.5">
-        <ToolbarBtn label="Pogrubienie" onClick={() => exec("bold")}>
+        <ToolbarBtn
+          label="Pogrubienie"
+          active={active.bold}
+          onClick={() => exec("bold")}
+        >
           <Bold size={16} />
         </ToolbarBtn>
         <ToolbarBtn
           label="Lista punktowana"
+          active={active.list}
           onClick={() => exec("insertUnorderedList")}
         >
           <List size={16} />
@@ -74,9 +120,12 @@ export function RichEditor({
           role="textbox"
           aria-multiline="true"
           aria-label={placeholder}
+          onFocus={handleFocus}
           onInput={emit}
           onBlur={emit}
-          className="rich block w-full resize-y overflow-y-auto px-3.5 py-3 text-[15px] leading-relaxed text-ink outline-none"
+          onKeyUp={refreshActive}
+          onMouseUp={refreshActive}
+          className="rich block w-full resize-y overflow-y-auto px-3.5 py-3 text-[15px] font-normal leading-relaxed text-ink outline-none"
           style={{ minHeight }}
         />
       </div>
@@ -90,10 +139,12 @@ function isElementEmpty(el: HTMLElement): boolean {
 
 function ToolbarBtn({
   label,
+  active,
   onClick,
   children,
 }: {
   label: string;
+  active?: boolean;
   onClick: () => void;
   children: React.ReactNode;
 }) {
@@ -101,11 +152,17 @@ function ToolbarBtn({
     <button
       type="button"
       aria-label={label}
+      aria-pressed={active}
       title={label}
       // preventDefault utrzymuje zaznaczenie/fokus w edytorze przy kliknięciu.
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
-      className="grid h-8 w-8 place-items-center rounded-lg text-muted transition hover:bg-inset hover:text-ink"
+      className={cn(
+        "grid h-8 w-8 place-items-center rounded-lg transition",
+        active
+          ? "bg-brand-500/15 text-brand-600"
+          : "text-muted hover:bg-inset hover:text-ink"
+      )}
     >
       {children}
     </button>
