@@ -1,10 +1,28 @@
-import { useRef, useState } from "react";
-import { QrCode, Upload, Trash2, Loader2, Palette, Check } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import {
+  QrCode,
+  Upload,
+  Trash2,
+  Loader2,
+  Palette,
+  Check,
+  DatabaseBackup,
+  Download,
+  History,
+  Plus,
+} from "lucide-react";
 import { AppHeader } from "@/components/AppHeader";
 import { Button } from "@/components/ui/Button";
 import { useSettings, setBusinessCard, setPalette } from "@/lib/settings";
 import { PALETTES, applyPalette } from "@/lib/accent";
 import { cn } from "@/lib/cn";
+import {
+  createBackup,
+  getBackup,
+  listBackups,
+  restoreBackup,
+  type BackupMeta,
+} from "@/data/backup";
 
 const MAX_DIM = 1600;
 
@@ -161,7 +179,130 @@ export function SettingsView() {
             onChange={onFile}
           />
         </section>
+
+        <BackupsSection />
       </main>
     </div>
+  );
+}
+
+function formatSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+// Kopie zapasowe projektów — tworzone automatycznie co 12 godzin
+// (IndexedDB, ostatnie 14 kopii). Tu: podgląd, ręczna kopia,
+// przywracanie i pobranie pliku JSON.
+function BackupsSection() {
+  const [backups, setBackups] = useState<BackupMeta[]>([]);
+  const [busy, setBusy] = useState(false);
+
+  async function reload() {
+    try {
+      setBackups(await listBackups());
+    } catch {
+      /* brak IndexedDB — sekcja pokaże pustą listę */
+    }
+  }
+
+  useEffect(() => {
+    reload();
+  }, []);
+
+  async function makeNow() {
+    setBusy(true);
+    try {
+      await createBackup();
+      await reload();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function restore(meta: BackupMeta) {
+    const when = new Date(meta.at).toLocaleString("pl-PL");
+    if (
+      !confirm(
+        `Przywrócić kopię z ${when}? Obecne dane zostaną zastąpione danymi z kopii.`
+      )
+    )
+      return;
+    const ok = await restoreBackup(meta.at);
+    if (ok) location.reload();
+  }
+
+  async function download(meta: BackupMeta) {
+    const data = await getBackup(meta.at);
+    if (!data) return;
+    const blob = new Blob([JSON.stringify(data, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `kopia-zapasowa-${meta.at.slice(0, 16).replace(/[T:]/g, "-")}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  return (
+    <section className="rounded-3xl bg-surface p-5 shadow-card">
+      <h2 className="flex items-center gap-2 font-semibold text-ink">
+        <DatabaseBackup size={18} className="text-brand-600" /> Kopie zapasowe
+      </h2>
+      <p className="mt-1 text-sm text-muted">
+        Kopia wszystkich projektów tworzy się automatycznie co 12 godzin
+        (przechowywane są ostatnie 14 kopii). Możesz też utworzyć ją ręcznie,
+        pobrać jako plik lub przywrócić.
+      </p>
+
+      <div className="mt-4">
+        <Button variant="secondary" onClick={makeNow} disabled={busy}>
+          {busy ? (
+            <Loader2 size={16} className="animate-spin" />
+          ) : (
+            <Plus size={16} />
+          )}
+          Utwórz kopię teraz
+        </Button>
+      </div>
+
+      {backups.length > 0 && (
+        <ul className="mt-4 divide-y divide-line rounded-2xl border border-line">
+          {backups.map((b) => (
+            <li key={b.at} className="flex items-center gap-3 px-3.5 py-2.5">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium text-ink">
+                  {new Date(b.at).toLocaleString("pl-PL")}
+                </p>
+                <p className="text-xs text-faint">
+                  {b.projectCount}{" "}
+                  {b.projectCount === 1 ? "projekt" : "projektów"} ·{" "}
+                  {formatSize(b.sizeBytes)}
+                </p>
+              </div>
+              <button
+                onClick={() => download(b)}
+                aria-label="Pobierz kopię"
+                title="Pobierz plik JSON"
+                className="grid h-9 w-9 place-items-center rounded-lg text-muted hover:bg-inset hover:text-ink"
+              >
+                <Download size={16} />
+              </button>
+              <button
+                onClick={() => restore(b)}
+                aria-label="Przywróć kopię"
+                title="Przywróć tę kopię"
+                className="grid h-9 w-9 place-items-center rounded-lg text-muted hover:bg-inset hover:text-ink"
+              >
+                <History size={16} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

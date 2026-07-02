@@ -10,6 +10,7 @@ export function emptyDb(): Database {
     rooms: [],
     contacts: [],
     visitReports: [],
+    visits: [],
     designDecisions: [],
     openTopics: [],
     acceptanceRooms: [],
@@ -93,6 +94,14 @@ export function loadDb(): Database {
 export function saveDb(db: Database): void {
   cache = db;
   writeLocal(db);
+  scheduleCloudPush();
+}
+
+// Podmienia całą bazę (przywracanie kopii zapasowej). Przechodzi przez
+// migrate(), więc kopia ze starszej wersji schematu też się wczyta.
+export function replaceDb(data: Partial<Database>): void {
+  cache = migrate({ ...emptyDb(), ...data });
+  writeLocal(cache);
   scheduleCloudPush();
 }
 

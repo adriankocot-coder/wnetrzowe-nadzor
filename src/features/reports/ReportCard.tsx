@@ -94,12 +94,18 @@ export function ReportCard({
             </div>
           )}
           {contact && (
-            <p className="flex items-center gap-1.5 text-sm text-muted">
-              <UserCheck size={15} className="text-brand-600" />
-              Odpowiedzialny:{" "}
-              <span className="font-medium text-ink">{contact.person}</span>
-              {contact.company ? ` · ${contact.company}` : ""}
-            </p>
+            <div>
+              <SectionLabel>Odpowiedzialny</SectionLabel>
+              <p className="flex items-center gap-1.5 text-sm font-medium text-ink">
+                <UserCheck size={15} className="shrink-0 text-brand-600" />
+                {contact.person}
+              </p>
+              {contact.company && (
+                <p className="mt-0.5 pl-[21px] text-sm text-muted">
+                  {contact.company}
+                </p>
+              )}
+            </div>
           )}
 
           {report.attachments.length > 0 && (

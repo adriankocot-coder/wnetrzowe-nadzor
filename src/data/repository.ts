@@ -14,11 +14,12 @@ import type {
   ProjectStatus,
   ReportAttachment,
   Room,
+  Visit,
   VisitReport,
 } from "@/types";
 import { ACCEPTANCE_TEMPLATE, CONTACT_TYPE_LABEL } from "@/types";
 import { loadDb, saveDb } from "./storage";
-import { nowIso, uid } from "@/lib/utils";
+import { formatDate, nowIso, uid } from "@/lib/utils";
 
 // =============================================================
 //  Repozytorium — jedyne miejsce dotykające warstwy danych.
@@ -152,6 +153,7 @@ export const repo = {
       db.rooms = db.rooms.filter((r) => r.projectId !== id);
       db.contacts = db.contacts.filter((c) => c.projectId !== id);
       db.visitReports = db.visitReports.filter((v) => v.projectId !== id);
+      db.visits = db.visits.filter((v) => v.projectId !== id);
       db.designDecisions = db.designDecisions.filter(
         (d) => d.projectId !== id
       );
@@ -388,6 +390,51 @@ export const repo = {
           entityId: r.id,
           action: "deleted",
           summary: `Usunięto raport: „${r.topic}"`,
+        });
+      }
+    });
+  },
+
+  // ---------------- VISITS (Wizyty na budowie) ----------------
+  async listVisits(projectId: string): Promise<Visit[]> {
+    return read()
+      .visits.filter((v) => v.projectId === projectId)
+      .sort((a, b) => b.date.localeCompare(a.date));
+  },
+
+  async addVisit(projectId: string, date: string): Promise<Visit> {
+    const visit: Visit = {
+      id: uid(),
+      projectId,
+      date,
+      createdAt: nowIso(),
+    };
+    write((db) => {
+      db.visits.push(visit);
+      touchProject(db, projectId);
+      audit(db, {
+        projectId,
+        entity: "visit",
+        entityId: visit.id,
+        action: "created",
+        summary: `Dodano wizytę na budowie: ${formatDate(visit.date)}`,
+      });
+    });
+    return visit;
+  },
+
+  async deleteVisit(id: string): Promise<void> {
+    write((db) => {
+      const v = db.visits.find((x) => x.id === id);
+      db.visits = db.visits.filter((x) => x.id !== id);
+      if (v) {
+        touchProject(db, v.projectId);
+        audit(db, {
+          projectId: v.projectId,
+          entity: "visit",
+          entityId: v.id,
+          action: "deleted",
+          summary: `Usunięto wizytę: ${formatDate(v.date)}`,
         });
       }
     });

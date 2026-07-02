@@ -11,6 +11,7 @@ import type { Contact, Project, Room, VisitReport } from "@/types";
 import { ExportSheet } from "@/features/export/ExportSheet";
 import { ReportForm } from "./ReportForm";
 import { ReportCard } from "./ReportCard";
+import { VisitsSection } from "./VisitsSection";
 
 export function ReportsTab({ projectId }: { projectId: string }) {
   const [reports, setReports] = useState<VisitReport[]>([]);
@@ -92,6 +93,8 @@ export function ReportsTab({ projectId }: { projectId: string }) {
         <p className="mt-8 text-center text-muted">Wczytywanie…</p>
       ) : (
         <>
+          <VisitsSection projectId={projectId} />
+
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <span className="text-sm text-muted">
               {visible.length}{" "}

@@ -79,6 +79,14 @@ export interface VisitReport {
   updatedAt: ISODateTime;
 }
 
+// Wizyta na budowie — prosta informacja „byliśmy tego dnia" (sama data).
+export interface Visit {
+  id: ID;
+  projectId: ID;
+  date: ISODate;
+  createdAt: ISODateTime;
+}
+
 export interface ReportAttachment {
   id: ID;
   name: string;
@@ -176,6 +184,7 @@ export type AuditEntityType =
   | "room"
   | "contact"
   | "report"
+  | "visit"
   | "decision"
   | "topic"
   | "acceptance"
@@ -197,6 +206,7 @@ export interface Database {
   rooms: Room[];
   contacts: Contact[];
   visitReports: VisitReport[];
+  visits: Visit[];
   designDecisions: DesignDecision[];
   openTopics: OpenTopic[];
   acceptanceRooms: AcceptanceRoom[];
