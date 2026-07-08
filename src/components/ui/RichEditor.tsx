@@ -27,12 +27,20 @@ export function RichEditor({
   const ref = useRef<HTMLDivElement>(null);
   const [empty, setEmpty] = useState(true);
   const [active, setActive] = useState({ bold: false, list: false });
+  // Ostatnia wartość wyemitowana przez emit(). Pozwala odróżnić „echo"
+  // własnego pisania (pomijamy — inaczej resetowalibyśmy kursor) od zmiany
+  // z zewnątrz (wczytanie z bazy przy otwarciu formularza), którą trzeba
+  // wstawić do DOM ZAWSZE — także gdy pole ma fokus (np. przez autoFocus).
+  const lastEmitted = useRef<string | null>(null);
 
-  // Ustaw treść z propsa, ale NIE w trakcie pisania (gdy edytor ma fokus),
-  // żeby nie „przeskakiwał" kursor. Wywoła się przy otwarciu formularza.
+  // Ustaw treść z propsa. Wcześniej pomijaliśmy to, gdy edytor miał fokus,
+  // ale to gubiło treść w polach z autoFocus (pole „Decyzja"): fokus pojawia
+  // się, zanim stan formularza zdąży dostać wartość z bazy. Teraz pomijamy
+  // tylko własne echo, więc kursor przy pisaniu i tak jest bezpieczny.
   useEffect(() => {
     const el = ref.current;
-    if (!el || document.activeElement === el) return;
+    if (!el) return;
+    if (value === lastEmitted.current) return; // echo naszego onChange
     const html = toHtml(value);
     if (el.innerHTML !== html) el.innerHTML = html;
     setEmpty(isElementEmpty(el));
@@ -64,7 +72,9 @@ export function RichEditor({
     const el = ref.current;
     if (!el) return;
     setEmpty(isElementEmpty(el));
-    onChange(isElementEmpty(el) ? "" : sanitizeHtml(el.innerHTML));
+    const html = isElementEmpty(el) ? "" : sanitizeHtml(el.innerHTML);
+    lastEmitted.current = html; // zapamiętaj, by rozpoznać własne echo
+    onChange(html);
   }
 
   // Wejście w pole: pogrubienie startuje WYŁĄCZONE. Niektóre przeglądarki
